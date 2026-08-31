@@ -82,4 +82,24 @@ $('btn-repo').addEventListener('click', () => {
   chrome.tabs.create({ url: `https://github.com/${REPO}` });
 });
 
+// 원클릭 업데이트 설정(네이티브 호스트 등록) 여부를 부작용 없는 ping으로 감지
+function showSetup() { $('setup').hidden = false; }
+function hideSetup() { $('setup').hidden = true; }
+function checkSetup() {
+  let port, answered = false;
+  const done = (needSetup) => {
+    if (answered) return;
+    answered = true;
+    try { port && port.disconnect(); } catch (e) {}
+    needSetup ? showSetup() : hideSetup();
+  };
+  try { port = chrome.runtime.connectNative(HOST); }
+  catch (e) { showSetup(); return; }
+  const timer = setTimeout(() => done(true), 3000);
+  port.onMessage.addListener((m) => { clearTimeout(timer); done(!(m && m.ok)); });
+  port.onDisconnect.addListener(() => { clearTimeout(timer); done(true); });
+  try { port.postMessage({ cmd: 'ping' }); } catch (e) { clearTimeout(timer); done(true); }
+}
+
 checkLatest();
+checkSetup();

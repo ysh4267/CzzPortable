@@ -31,7 +31,13 @@ function Write-Message($stream, $obj) {
 }
 
 try {
-  [void](Read-Message $stdin)   # 요청 내용은 사용하지 않음(항상 pull)
+  $req = Read-Message $stdin
+  $reqObj = $null
+  try { if ($req) { $reqObj = $req | ConvertFrom-Json } } catch { }
+  if ($reqObj -and $reqObj.cmd -eq 'ping') {   # 설정 여부 확인용 — git pull 하지 않고 즉시 응답
+    Write-Message $stdout @{ ok = $true; ping = $true }
+    return
+  }
 
   # 저장소 루트 = 이 스크립트(.../extension/updater)의 두 단계 위
   $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)

@@ -25,6 +25,10 @@
   #status.err { color: #ff6b6b; }
   a { color: #00ffa3; }
   .hint { margin-top: 12px; font-size: 11px; color: #6b7385; border-top: 1px solid #232734; padding-top: 10px; }
+  #setup { margin-top: 12px; padding: 10px; border-radius: 8px; background: #2a220f; border: 1px solid #6b5a1f; font-size: 12px; color: #ffd47a; line-height: 1.55; }
+  #setup b { color: #ffe6ad; }
+  #setup code { background: #1c1710; padding: 1px 5px; border-radius: 4px; color: #ffe6ad; }
+  #setup[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -34,6 +38,13 @@
   <div class="row">
     <button class="primary" id="btn-update" disabled>업데이트 확인 중…</button>
   </div>
+
+  <div id="setup" hidden>
+    <b>⚠ 원클릭 업데이트 최초 1회 설정 필요</b><br>
+    받은 폴더의 <code>extension/updater/install-updater.bat</code> 을 한 번 <b>더블클릭</b>한 뒤, 이 팝업을 다시 열어 주세요.<br>
+    <span style="color:#b99a55">크롬 보안상 확장이 이 설정을 자동 실행할 수는 없습니다(최초 등록만 수동).</span>
+  </div>
+
   <div class="row">
     <button class="ghost" id="btn-player">독립 플레이어 열기</button>
     <button class="ghost" id="btn-repo">GitHub 열기</button>

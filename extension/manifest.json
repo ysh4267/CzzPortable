@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CzzPortable",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "개인용 치지직 뷰어: 기본 UI 그대로 1080p 해금·광고 스킵, (선택)토글로 광고 없는 자체 플레이어 교체, 깃 원클릭 업데이트",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvtNgK4wV6AOWjiNOyHbfOfvASvSArhjj2qY5PXMwpFIDWKukC0AqFia20dSOuD0rScof24aVOUGoTpGgtuyQFZw7kCSpV1do0rMRZnQvz2fcF+xL+2nt/qYUPB+UNUgyIIS0gEFvixrtzqDN41PbPAERqKldA+jOg3aS18NMzTeByRRfe5oAWAalor82WUXGWt1lVpSmLbyIUkVp0eAGiAfUKHWMjk1CCUMLZGplZBMkfbB+mh8uWywPqdCcexfoQHhBRFdsVFMPQfq7/KjZdyWYCFb+j6BbPNCXByej3fOTbSNXhuvvoBHLcqO1xfIHXvhV+kpBhGjzvFfcl8Se6QIDAQAB",
