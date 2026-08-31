@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CzzPortable",
-  "version": "1.2.0",
-  "description": "개인용 치지직 뷰어: 치지직 라이브 페이지의 플레이어를 광고 없는 자체 고화질(1080p) 플레이어로 교체 + 광고 감소",
+  "version": "1.2.1",
+  "description": "개인용 치지직 뷰어: 치지직 라이브 페이지의 플레이어를 광고 없는 자체 고화질(1080p) 플레이어로 교체",
   "minimum_chrome_version": "120",
   "permissions": ["declarativeNetRequest", "storage"],
   "host_permissions": [
@@ -47,7 +47,7 @@
   "declarative_net_request": {
     "rule_resources": [
       { "id": "api", "enabled": true, "path": "rules/api.json" },
-      { "id": "ads", "enabled": true, "path": "rules/ads.json" },
+      { "id": "ads", "enabled": false, "path": "rules/ads.json" },
       { "id": "embed", "enabled": true, "path": "rules/embed.json" }
     ]
   }

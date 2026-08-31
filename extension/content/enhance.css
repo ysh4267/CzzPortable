@@ -1,7 +1,2 @@
-/* 배너/스폰서 타일 숨김 (동영상 광고는 자체 플레이어 교체로 회피).
-   클래스명은 빌드마다 해시가 바뀌므로 부분 일치/구조 선택자로 대응. */
-a[class*="banner_link_"]:has(> img[class*="banner_image_"]),
-a[class*="banner_link_"] > img[class*="banner_image_"][src*="/Banner_"],
-[class^="_item_"]:has(> a[href^="https://mkt.naver.com/"]) {
-  display: none !important;
-}
+/* 배너 숨김 규칙은 치지직 안티-애드블록을 자극할 수 있어 v1.2.1에서 비웠습니다.
+   광고 없는 시청은 자체 플레이어 교체(takeover.js)로 처리합니다. */
