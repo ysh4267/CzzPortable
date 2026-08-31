@@ -47,14 +47,21 @@
     for (const v of list) { if (!v.closest('#czz-takeover')) return v; }
     return null;
   }
+  // 치지직은 안정적인 ID(#live_player_layout / #player_layout)를 노출한다.
+  function playerBox() {
+    return document.getElementById('live_player_layout') || document.getElementById('player_layout') || null;
+  }
   function findBox() {
     const v = nativeVideo();
     if (!v) return null;
-    let el = v, box = v.parentElement;
-    for (let i = 0; i < 6 && el; i++) {
-      const cls = (el.className && el.className.toString) ? el.className.toString() : '';
-      if (/player|pzp|video/i.test(cls)) box = el;
-      el = el.parentElement;
+    let box = playerBox();
+    if (!box) {
+      let el = v; box = v.parentElement;
+      for (let i = 0; i < 6 && el; i++) {
+        const cls = (el.className && el.className.toString) ? el.className.toString() : '';
+        if (/player|pzp|video/i.test(cls)) box = el;
+        el = el.parentElement;
+      }
     }
     return { v, box: box || v.parentElement };
   }
@@ -83,7 +90,10 @@
     s.id = 'czz-style';
     s.textContent = `
 #czz-takeover { position:absolute; inset:0; z-index:2147483000; background:#000; }
-#czz-takeover.czz-wide { position:fixed; inset:0; z-index:2147483400; }
+/* 극장(와이드) 모드: 헤더/사이드바를 숨기고 채팅(#aside-chatting)만 남겨 플레이어가 나머지를 채움 */
+html.czz-theater #header, html.czz-theater #sidebar { display:none !important; }
+html.czz-theater #layout-body { padding:0 !important; }
+html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none !important; }
 #czz-takeover video.czz-v { width:100%; height:100%; background:#000; display:block; }
 #czz-takeover.czz-sharp video.czz-v { filter:contrast(1.06) saturate(1.08) brightness(1.02); }
 #czz-takeover.czz-radio video.czz-v { visibility:hidden; }
@@ -200,7 +210,7 @@
       else if (a === 'live') { const sk = video.seekable; if (sk && sk.length) video.currentTime = sk.end(sk.length - 1) - 0.5; }
       else if (a === 'gear') { pop.hidden = !pop.hidden; if (!pop.hidden) renderPop(); }
       else if (a === 'pip') { try { document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture(); } catch (er) {} }
-      else if (a === 'wide') { wrap.classList.toggle('czz-wide'); wideBtn.classList.toggle('on', wrap.classList.contains('czz-wide')); }
+      else if (a === 'wide') { const on = document.documentElement.classList.toggle('czz-theater'); wideBtn.classList.toggle('on', on); }
       else if (a === 'full') { try { document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); } catch (er) {} }
       else if (a === 'czz') { setEnabled(false); location.reload(); }
     });
@@ -232,7 +242,7 @@
       if (k === ' ' || k === 'k') { video.paused ? playSafe(video) : video.pause(); }
       else if (k === 'm') { video.muted = !video.muted; }
       else if (k === 'f') { try { document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); } catch (er) {} }
-      else if (k === 't') { wrap.classList.toggle('czz-wide'); }
+      else if (k === 't') { document.documentElement.classList.toggle('czz-theater'); }
       else if (k === 'p') { try { video.requestPictureInPicture(); } catch (er) {} }
       else return;
       e.preventDefault();
@@ -258,6 +268,7 @@
 
   function teardown() {
     st.gen++;
+    document.documentElement.classList.remove('czz-theater'); // 극장모드 해제(헤더/사이드바 복구)
     clearInterval(st.poll); clearInterval(st.info); clearTimeout(st.reinit); clearInterval(st.ui);
     st.poll = st.info = st.reinit = st.ui = null;
     if (st.hls) { try { st.hls.destroy(); } catch (e) {} st.hls = null; }
@@ -353,11 +364,19 @@
       b = document.createElement('button');
       b.id = 'czz-toggle';
       b.type = 'button';
-      b.style.cssText = 'position:fixed;right:16px;bottom:64px;z-index:2147483600;border:0;border-radius:20px;padding:9px 14px;font:700 12px/1 "Segoe UI",sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);background:#00ffa3;color:#04110b;opacity:.92;';
       b.textContent = '⚡ CzzPortable 광고차단';
       b.title = '영상을 광고 없는 자체 플레이어로 교체';
       b.onclick = () => { setEnabled(true); location.reload(); };
-      document.documentElement.appendChild(b);
+    }
+    // 채팅과 겹치지 않도록 플레이어 박스 안 우하단(네이티브 컨트롤 위)에 배치
+    const host = playerBox();
+    if (host) {
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      if (b.parentElement !== host) host.appendChild(b);
+      b.style.cssText = 'position:absolute;right:14px;bottom:64px;z-index:60;border:0;border-radius:20px;padding:8px 13px;font:700 12px/1 "Segoe UI",sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);background:#00ffa3;color:#04110b;opacity:.92;';
+    } else {
+      if (b.parentElement !== document.documentElement) document.documentElement.appendChild(b);
+      b.style.cssText = 'position:fixed;right:16px;bottom:80px;z-index:2147483600;border:0;border-radius:20px;padding:9px 14px;font:700 12px/1 "Segoe UI",sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);background:#00ffa3;color:#04110b;opacity:.92;';
     }
   }
 
