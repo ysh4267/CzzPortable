@@ -1,0 +1,10 @@
+# 빌드 산출물 (extension/ 폴더에서 언제든 다시 압축 가능)
+*.zip
+
+# OS / 에디터 부산물
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+.vscode/
+.idea/

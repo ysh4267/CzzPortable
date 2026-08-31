@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CzzPortable</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body>
+<header id="topbar">
+  <a id="logo" href="player.html">Czz<span>Portable</span></a>
+  <div id="chinfo" hidden>
+    <img id="ch-avatar" alt="">
+    <div id="ch-meta">
+      <div id="ch-title" title=""></div>
+      <div id="ch-sub">
+        <span id="ch-name"></span><span class="dot">·</span><span id="ch-category"></span><span class="dot">·</span><span id="ch-viewers"></span><span class="dot">·</span><span id="ch-uptime"></span>
+      </div>
+    </div>
+  </div>
+  <div id="controls" hidden>
+    <select id="quality" title="화질"></select>
+    <label id="ll-wrap" title="저지연(LL-HLS) 스트림 사용 — 문제가 있으면 끄세요">
+      <input type="checkbox" id="ll-toggle">저지연
+    </label>
+    <button id="btn-stats" title="재생 통계 (S)">통계</button>
+    <button id="btn-pip" title="화면 속 화면 (P)">PIP</button>
+    <button id="btn-chat" title="채팅 켜기/끄기 (T)">채팅</button>
+    <button id="btn-fs" title="전체화면 (F)">⛶</button>
+  </div>
+</header>
+
+<main id="watch" hidden>
+  <div id="stage">
+    <video id="video" controls playsinline></video>
+    <div id="overlay" hidden>
+      <div id="overlay-text"></div>
+      <button id="overlay-btn" hidden></button>
+    </div>
+    <div id="stats" hidden></div>
+  </div>
+  <aside id="chatpane">
+    <iframe id="chatframe" title="채팅"></iframe>
+  </aside>
+</main>
+
+<section id="landing">
+  <h1>치지직 방송 보기</h1>
+  <form id="openform">
+    <input id="chan-input" placeholder="채널 주소 또는 채널 ID 붙여넣기 (예: https://chzzk.naver.com/live/…)" spellcheck="false" autofocus>
+    <button type="submit">열기</button>
+  </form>
+  <div id="recent-wrap" hidden>
+    <h2>최근 본 채널</h2>
+    <div id="recent" class="grid"></div>
+  </div>
+  <div>
+    <h2>인기 라이브</h2>
+    <div id="popular" class="grid"><span class="muted">불러오는 중…</span></div>
+  </div>
+</section>
+
+<script src="../lib/hls.min.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

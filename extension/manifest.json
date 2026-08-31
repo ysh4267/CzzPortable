@@ -1,0 +1,52 @@
+{
+  "manifest_version": 3,
+  "name": "CzzPortable",
+  "version": "1.1.0",
+  "description": "개인용 치지직 뷰어: 광고 없는 자체 고화질 플레이어(P2P 미사용) + 치지직 사이트 1080p 해금·광고 감소",
+  "minimum_chrome_version": "120",
+  "permissions": ["declarativeNetRequest", "storage"],
+  "host_permissions": [
+    "https://*.naver.com/*",
+    "https://*.pstatic.net/*",
+    "https://*.akamaized.net/*",
+    "https://*.navercdn.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "CzzPortable 플레이어 열기",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chzzk.naver.com/*"],
+      "js": ["content/unlock.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://chzzk.naver.com/*"],
+      "js": ["content/enhance.js"],
+      "css": ["content/enhance.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "api", "enabled": true, "path": "rules/api.json" },
+      { "id": "ads", "enabled": true, "path": "rules/ads.json" },
+      { "id": "embed", "enabled": true, "path": "rules/embed.json" }
+    ]
+  }
+}

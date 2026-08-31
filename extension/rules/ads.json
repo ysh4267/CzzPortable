@@ -1,0 +1,51 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||veta.naver.com^",
+      "initiatorDomains": ["chzzk.naver.com"],
+      "resourceTypes": ["script", "xmlhttprequest", "image", "media", "sub_frame", "ping", "other"]
+    }
+  },
+  {
+    "id": 2,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||adcr.naver.com^",
+      "initiatorDomains": ["chzzk.naver.com"],
+      "resourceTypes": ["script", "xmlhttprequest", "image", "sub_frame", "ping", "other"]
+    }
+  },
+  {
+    "id": 3,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||tvetamovie.pstatic.net^",
+      "resourceTypes": ["media", "xmlhttprequest", "image", "other"]
+    }
+  },
+  {
+    "id": 4,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||imasdk.googleapis.com/js/sdkloader/ima3.js",
+      "initiatorDomains": ["chzzk.naver.com"],
+      "resourceTypes": ["script"]
+    }
+  },
+  {
+    "id": 5,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||s0.2mdn.net^",
+      "initiatorDomains": ["chzzk.naver.com"],
+      "resourceTypes": ["script", "xmlhttprequest", "media", "other"]
+    }
+  }
+]

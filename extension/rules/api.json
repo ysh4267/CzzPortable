@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        { "header": "origin", "operation": "set", "value": "https://chzzk.naver.com" }
+      ]
+    },
+    "condition": {
+      "urlFilter": "||api.chzzk.naver.com/",
+      "resourceTypes": ["xmlhttprequest"]
+    }
+  }
+]
