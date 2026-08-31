@@ -18,18 +18,16 @@
   const API = 'https://api.chzzk.naver.com';
   const LS = 'czzTakeoverEnabled';
   const log = (...a) => console.log('[CzzPortable]', ...a);
-
-  if (!Hls || !Hls.isSupported || !Hls.isSupported()) {
-    log('hls.js를 사용할 수 없습니다 — 교체를 건너뜁니다.');
-    return;
-  }
+  const hlsOk = !!(Hls && Hls.isSupported && Hls.isSupported());
+  if (!hlsOk) log('hls.js를 사용할 수 없습니다 — 광고차단 플레이어(교체)는 비활성화됩니다. 기본 UI는 정상 동작합니다.');
 
   const st = {
     mountedFor: null, hls: null, video: null, wrap: null, box: null, nat: null,
     natStop: null, poll: null, info: null, reinit: null, mounting: false, gen: 0,
   };
 
-  const enabled = () => { try { return localStorage.getItem(LS) !== '0'; } catch (e) { return true; } };
+  // 기본값 OFF: 치지직 기본 UI를 그대로 쓴다. 사용자가 토글로 켜야 우리 플레이어로 교체.
+  const enabled = () => { try { return localStorage.getItem(LS) === '1'; } catch (e) { return false; } };
   const setEnabled = (v) => { try { localStorage.setItem(LS, v ? '1' : '0'); } catch (e) {} };
   const channelId = () => { const m = /^\/live\/([0-9a-f]{32})/.exec(location.pathname); return m ? m[1] : null; };
 
@@ -220,16 +218,36 @@
       document.documentElement.appendChild(b);
     }
     const on = enabled();
-    b.textContent = on ? '⚡ CzzPortable 켜짐' : 'CzzPortable 꺼짐';
+    b.textContent = on ? '⚡ 광고차단 켜짐 (클릭: 기본 UI)' : '치지직 기본 UI (클릭: 광고차단)';
     b.style.background = on ? '#00ffa3' : '#3a4150';
     b.style.color = on ? '#04110b' : '#e8eaf0';
+  }
+
+  // 기본 UI 모드에서 '광고 건너뛰기/SKIP' 버튼이 뜨면 자동 클릭한다.
+  // (네트워크 차단이 아니라 사용자 클릭과 동일 → 안티-애드블록을 유발하지 않음)
+  function trySkipAd() {
+    try {
+      const nodes = document.querySelectorAll('button, [role="button"], a');
+      for (const b of nodes) {
+        if (!b.offsetParent) continue; // 화면에 보이는 것만
+        const label = ((b.innerText || b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '')).trim();
+        if (!label || label.length > 24) continue;
+        const low = label.toLowerCase();
+        if (low.includes('skip') || label.includes('건너뛰기') || label.includes('스킵')) b.click();
+      }
+    } catch (e) { /* 무시 */ }
   }
 
   // ── 메인 루프: SPA 라우팅 + 오버레이 생존 감시 ──
   function tick() {
     const id = channelId();
     syncToggle(id);
-    if (!enabled() || !id) { if (st.mountedFor) teardown(); return; }
+    if (!id) { if (st.mountedFor) teardown(); return; }
+    if (!enabled() || !hlsOk) {             // 기본 UI 모드: 교체하지 않고, 광고 스킵 버튼만 자동 클릭
+      if (st.mountedFor) teardown();
+      trySkipAd();
+      return;
+    }
     const overlayAlive = st.mountedFor === id && document.getElementById('czz-takeover');
     if (overlayAlive) {
       // 네이티브 video가 리렌더로 교체됐으면 새 요소를 다시 무력화(소리/광고 새는 것 방지)
