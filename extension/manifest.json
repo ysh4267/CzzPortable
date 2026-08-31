@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CzzPortable",
-  "version": "1.1.0",
-  "description": "개인용 치지직 뷰어: 광고 없는 자체 고화질 플레이어(P2P 미사용) + 치지직 사이트 1080p 해금·광고 감소",
+  "version": "1.2.0",
+  "description": "개인용 치지직 뷰어: 치지직 라이브 페이지의 플레이어를 광고 없는 자체 고화질(1080p) 플레이어로 교체 + 광고 감소",
   "minimum_chrome_version": "120",
   "permissions": ["declarativeNetRequest", "storage"],
   "host_permissions": [
@@ -37,9 +37,11 @@
     },
     {
       "matches": ["https://chzzk.naver.com/*"],
-      "js": ["content/enhance.js"],
+      "js": ["lib/hls.min.js", "content/takeover.js"],
       "css": ["content/enhance.css"],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "all_frames": false
     }
   ],
   "declarative_net_request": {
