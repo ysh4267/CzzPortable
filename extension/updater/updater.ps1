@@ -1,7 +1,13 @@
-# CzzPortable 네이티브 메시징 호스트 — 확장 팝업의 '업데이트' 버튼이 이 스크립트를 실행한다.
-# stdin으로 온 요청(내용 무관)에 대해 저장소에서 git pull 하고, 결과를 stdout으로 프레이밍해 응답한다.
-# stdout에는 반드시 [4바이트 길이][JSON] 프레임만 써야 하므로 다른 출력은 절대 내지 않는다.
+# CzzPortable native messaging host.
+# The extension's Update button connects here. It updates the extension IN PLACE with no git needed:
+#   download the latest GitHub release zip and extract it over the extension folder.
+# Then the extension calls chrome.runtime.reload() to pick up the new files.
+#
+# IMPORTANT: stdout must contain ONLY [4-byte length][JSON] frames. Never write anything else to stdout.
+# ASCII only on purpose (Windows PowerShell 5.1 reads .ps1 as the system code page unless there is a UTF-8 BOM).
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$REPO = 'ysh4267/CzzPortable'
 $stdin = [Console]::OpenStandardInput()
 $stdout = [Console]::OpenStandardOutput()
 
@@ -30,39 +36,45 @@ function Write-Message($stream, $obj) {
   $stream.Flush()
 }
 
+function Get-Version($path) {
+  try { return (Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json).version } catch { return '' }
+}
+
 try {
   $req = Read-Message $stdin
   $reqObj = $null
   try { if ($req) { $reqObj = $req | ConvertFrom-Json } } catch { }
-  if ($reqObj -and $reqObj.cmd -eq 'ping') {   # 설정 여부 확인용 — git pull 하지 않고 즉시 응답
+  if ($reqObj -and $reqObj.cmd -eq 'ping') {   # setup check only - do nothing
     Write-Message $stdout @{ ok = $true; ping = $true }
     return
   }
 
-  # 저장소 루트 = 이 스크립트(.../extension/updater)의 두 단계 위
-  $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+  $extRoot = Split-Path -Parent $PSScriptRoot        # folder that contains manifest.json
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $headers = @{ 'User-Agent' = 'CzzPortable-Updater' }
+  $curVer = Get-Version (Join-Path $extRoot 'manifest.json')
 
-  $git = Get-Command git -ErrorAction SilentlyContinue
-  if (-not $git) {
-    Write-Message $stdout @{ ok = $false; error = 'git 실행 파일을 찾을 수 없습니다. Git이 설치되어 PATH에 있어야 합니다.' }
-    return
+  $rel = Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $REPO + '/releases/latest') -Headers $headers
+  $latest = ($rel.tag_name -replace '^v', '')
+  $asset = $rel.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
+  if (-not $asset) { Write-Message $stdout @{ ok = $false; error = 'No zip asset in the latest release.' }; return }
+
+  $tmpZip = Join-Path $env:TEMP ('czzp_' + [guid]::NewGuid().ToString('N') + '.zip')
+  $tmpDir = Join-Path $env:TEMP ('czzp_' + [guid]::NewGuid().ToString('N'))
+  try {
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmpZip -Headers $headers -UseBasicParsing
+    Expand-Archive -Path $tmpZip -DestinationPath $tmpDir -Force
+    $src = Join-Path $tmpDir 'extension'
+    if (-not (Test-Path (Join-Path $src 'manifest.json'))) { $src = $tmpDir }  # fallback if zip has no extension/ root
+    if (-not (Test-Path (Join-Path $src 'manifest.json'))) { Write-Message $stdout @{ ok = $false; error = 'Downloaded zip has no manifest.json.' }; return }
+    Copy-Item -Path (Join-Path $src '*') -Destination $extRoot -Recurse -Force
+    Write-Message $stdout @{ ok = $true; updated = ($curVer -ne $latest); version = $latest }
   }
-  if (-not (Test-Path (Join-Path $repo '.git'))) {
-    Write-Message $stdout @{ ok = $false; error = "git 저장소가 아닙니다: $repo`nzip이 아니라 'git clone'으로 받은 폴더에서만 자동 업데이트가 됩니다." }
-    return
-  }
-
-  $before = (& git -C "$repo" rev-parse HEAD 2>$null)
-  $out = (& git -C "$repo" pull --ff-only 2>&1 | Out-String)
-  $code = $LASTEXITCODE
-  $after = (& git -C "$repo" rev-parse HEAD 2>$null)
-
-  if ($code -ne 0) {
-    Write-Message $stdout @{ ok = $false; error = ("git pull 실패:`n" + $out.Trim()) }
-  } else {
-    Write-Message $stdout @{ ok = $true; updated = ($before -ne $after); output = $out.Trim() }
+  finally {
+    Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
+    Remove-Item $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 catch {
-  try { Write-Message $stdout @{ ok = $false; error = ('호스트 오류: ' + $_.Exception.Message) } } catch { }
+  try { Write-Message $stdout @{ ok = $false; error = ('host error: ' + $_.Exception.Message) } } catch { }
 }

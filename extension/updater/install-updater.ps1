@@ -1,18 +1,14 @@
-# CzzPortable 원클릭 업데이트 등록 (PC당 1회 실행)
-# 확장 팝업의 '업데이트' 버튼이 이 폴더의 updater.bat 을 실행할 수 있도록
-# 네이티브 메시징 호스트를 현재 사용자 레지스트리에 등록한다. (관리자 권한 불필요)
+# CzzPortable one-click update setup (run once per PC).
+# Registers the native messaging host so the extension's Update button can run updater.bat.
+# No admin rights needed (writes to HKCU only). ASCII only to avoid PowerShell 5.1 encoding issues.
 $ErrorActionPreference = 'Stop'
 $hostName = 'com.czzportable.updater'
 $manifest = Join-Path $PSScriptRoot 'com.czzportable.updater.json'
 
 if (-not (Test-Path $manifest)) {
-  Write-Host "호스트 매니페스트를 찾을 수 없습니다: $manifest" -ForegroundColor Red
+  Write-Host ('Host manifest not found: ' + $manifest) -ForegroundColor Red
   exit 1
 }
-if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
-  Write-Host "경고: git 이 PATH에 없습니다. 자동 업데이트를 쓰려면 Git 설치가 필요합니다." -ForegroundColor Yellow
-}
-
 $targets = @(
   'HKCU:\Software\Google\Chrome\NativeMessagingHosts',
   'HKCU:\Software\Microsoft\Edge\NativeMessagingHosts',
@@ -21,13 +17,13 @@ $targets = @(
 foreach ($base in $targets) {
   $key = Join-Path $base $hostName
   New-Item -Path $key -Force | Out-Null
-  Set-Item -Path $key -Value $manifest   # 키의 기본값에 매니페스트 경로 저장
+  Set-Item -Path $key -Value $manifest   # store the manifest path in the key's default value
 }
 
-Write-Host ""
-Write-Host "등록 완료!" -ForegroundColor Green
-Write-Host "  호스트     : $hostName"
-Write-Host "  매니페스트 : $manifest"
-Write-Host ""
-Write-Host "이제 확장 아이콘 팝업의 '업데이트' 버튼으로 git pull + 재적용을 원클릭으로 할 수 있습니다."
-Write-Host "확장을 chrome://extensions 에서 한 번 새로고침(⟳)한 뒤 사용하세요."
+Write-Host ''
+Write-Host 'Registered!' -ForegroundColor Green
+Write-Host ('  host     : ' + $hostName)
+Write-Host ('  manifest : ' + $manifest)
+Write-Host ''
+Write-Host 'Now open the extension popup and use the Update button.'
+Write-Host 'Reload the extension once at chrome://extensions after this.'
