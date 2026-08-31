@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: dark; }
+  body {
+    width: 300px; margin: 0; padding: 14px;
+    background: #14161c; color: #e8eaf0;
+    font: 13px/1.5 "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  }
+  h1 { margin: 0 0 2px; font-size: 15px; }
+  h1 span { color: #00ffa3; }
+  .ver { color: #8b93a7; font-size: 12px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  button {
+    flex: 1; border: 0; border-radius: 8px; padding: 9px 10px;
+    font: 700 13px/1 inherit; cursor: pointer;
+  }
+  .primary { background: #00ffa3; color: #04110b; }
+  .ghost { background: #232734; color: #e8eaf0; border: 1px solid #2f3646; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { margin-top: 12px; font-size: 12px; color: #8b93a7; white-space: pre-line; min-height: 16px; }
+  #status.ok { color: #00ffa3; }
+  #status.err { color: #ff6b6b; }
+  a { color: #00ffa3; }
+  .hint { margin-top: 12px; font-size: 11px; color: #6b7385; border-top: 1px solid #232734; padding-top: 10px; }
+</style>
+</head>
+<body>
+  <h1>Czz<span>Portable</span></h1>
+  <div class="ver">현재 버전 <b id="cur">-</b> · 최신 <b id="latest">확인 중…</b></div>
+
+  <div class="row">
+    <button class="primary" id="btn-update" disabled>업데이트 확인 중…</button>
+  </div>
+  <div class="row">
+    <button class="ghost" id="btn-player">독립 플레이어 열기</button>
+    <button class="ghost" id="btn-repo">GitHub 열기</button>
+  </div>
+
+  <div id="status"></div>
+
+  <div class="hint">원클릭 업데이트를 처음 쓰려면 <b>updater/install-updater.ps1</b>을 1회 실행해 등록해야 합니다.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "com.czzportable.updater",
+  "description": "CzzPortable git updater",
+  "path": "updater.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://lodfggmifgliblaldbnhpbclmfgaeena/"
+  ]
+}
