@@ -3,7 +3,7 @@
  * 라이브 페이지에서 네이티브 영상 영역을, 광고 없는 자체 hls.js 플레이어로 덮는다.
  * 자체 컨트롤바(재생/볼륨/실시간/화질/라디오/선명/PIP/전체화면 + CzzPortable 토글)와 우상단 채팅 열기/닫기 버튼을 제공.
  * 볼륨·음소거·채팅 열림 상태는 localStorage에 기억한다.
- * 극장 모드(T): 채팅 영역만 남기고 브라우저 뷰포트 나머지를 영상이 덮는다. 재생은 최대한 실시간 지점에서 시작한다.
+ * 극장 모드(T): 헤더/사이드바를 숨기고 채팅 영역만 화면 위부터 남긴 채 브라우저 뷰포트 나머지를 영상이 덮는다. 재생은 최대한 실시간 지점에서 시작한다.
  * live-detail의 HLS 마스터를 CDN에서 직접 받아 재생하므로 광고 SDK가 없고 비로그인 1080p가 나온다.
  * 기본값은 OFF(치지직 기본 UI 유지) — 우하단 버튼/바 토글로 전환. 상태는 localStorage에 기억.
  */
@@ -172,6 +172,11 @@
 /* 극장 모드: 뷰포트 고정 + 채팅 폭만큼 left/right를 JS(layoutTheater)가 채움 */
 #czz-takeover.czz-theater-on { position:fixed; top:0; bottom:0; z-index:2147483400; }
 html.czz-theater { overflow:hidden !important; }
+/* 극장 모드: 헤더/왼쪽 사이드바를 레이아웃에서 제거해 채팅 컬럼이 화면 맨 위(0px)부터 전체 높이로 붙게 함 */
+html.czz-theater #header, html.czz-theater #sidebar { display:none !important; }
+html.czz-theater #layout-body { padding:0 !important; margin:0 !important; min-height:100vh !important; }
+html.czz-theater #layout-body > section { height:100vh !important; transform:none !important; top:0 !important; }
+html.czz-theater #aside-chatting { height:100vh !important; }
 /* 채팅 열기/닫기: aside만 숨기면 main(flex:1)이 자동으로 채움 */
 html.czz-nochat #aside-chatting { display:none !important; }
 html.czz-forcechat #aside-chatting { display:flex !important; }
