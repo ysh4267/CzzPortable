@@ -3,6 +3,7 @@
  * 라이브 페이지에서 네이티브 영상 영역을, 광고 없는 자체 hls.js 플레이어로 덮는다.
  * 자체 컨트롤바(재생/볼륨/실시간/화질/라디오/선명/PIP/전체화면 + CzzPortable 토글)와 우상단 채팅 열기/닫기 버튼을 제공.
  * 볼륨·음소거·채팅 열림 상태는 localStorage에 기억한다.
+ * 극장 모드(T): 채팅 영역만 남기고 브라우저 뷰포트 나머지를 영상이 덮는다. 재생은 최대한 실시간 지점에서 시작한다.
  * live-detail의 HLS 마스터를 CDN에서 직접 받아 재생하므로 광고 SDK가 없고 비로그인 1080p가 나온다.
  * 기본값은 OFF(치지직 기본 UI 유지) — 우하단 버튼/바 토글로 전환. 상태는 localStorage에 기억.
  */
@@ -17,6 +18,7 @@
   const LS_VOL = 'czzVolume';       // 0~1
   const LS_MUTE = 'czzMuted';       // '1' | '0'
   const LS_CHAT = 'czzChatClosed';  // '1' = 채팅 닫힘
+  const LS_LL = 'czzLowLatency';    // '0' = 저지연(LL-HLS) 끔 (기본 켬)
   const log = (...a) => console.log('[CzzPortable]', ...a);
   const hlsOk = !!(Hls && Hls.isSupported && Hls.isSupported());
   if (!hlsOk) log('hls.js를 사용할 수 없습니다 — 광고차단 플레이어(교체)는 비활성화됩니다. 기본 UI는 정상 동작합니다.');
@@ -32,6 +34,7 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const savedVolume = () => { const raw = lsGet(LS_VOL); const n = Number(raw); return raw !== null && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1; };
   const savedMuted = () => lsGet(LS_MUTE) === '1';
+  const lowLatency = () => lsGet(LS_LL) !== '0';
   const saveVolume = (video) => { lsSet(LS_VOL, String(Math.round(video.volume * 100) / 100)); lsSet(LS_MUTE, video.muted ? '1' : '0'); };
 
   // ── 채팅(#aside-chatting) 열기/닫기 ──
@@ -68,6 +71,38 @@
     return true;
   }
 
+  // ── 극장 모드: 오버레이를 position:fixed로 띄워 채팅(#aside-chatting)만 남기고 뷰포트를 덮는다 ──
+  const theaterOn = () => document.documentElement.classList.contains('czz-theater');
+  function layoutTheater() {
+    const wrap = st.wrap; if (!wrap) return;
+    if (!theaterOn()) { wrap.style.left = wrap.style.right = ''; return; }
+    const vw = window.innerWidth;
+    let left = 0, right = 0;
+    const a = chatAside();
+    if (a && getComputedStyle(a).display !== 'none') {
+      const r = a.getBoundingClientRect();
+      if (r.width > 0) {
+        if (r.left + r.width / 2 > vw / 2) right = Math.max(0, Math.round(vw - r.left)); // 채팅이 오른쪽
+        else left = Math.max(0, Math.round(r.right));                                  // 채팅이 왼쪽
+      }
+    }
+    wrap.style.left = left + 'px'; wrap.style.right = right + 'px';
+  }
+  function setTheater(on) {
+    document.documentElement.classList.toggle('czz-theater', on);
+    const wrap = st.wrap;
+    if (wrap) {
+      wrap.classList.toggle('czz-theater-on', on);
+      // 치지직 레이아웃 조상에 transform이 있어 position:fixed가 뷰포트 기준이 안 됨 → 극장 중엔 body 직속으로 옮긴다.
+      // (같은 태스크 안에서 바로 다시 붙이므로 video 재생은 끊기지 않는다)
+      if (on && wrap.parentElement !== document.body) document.body.appendChild(wrap);
+      else if (!on && st.box && wrap.parentElement !== st.box) st.box.appendChild(wrap);
+    }
+    if (on) { try { window.scrollTo(0, 0); } catch (e) {} }
+    layoutTheater();
+  }
+  window.addEventListener('resize', layoutTheater);
+
   const channelId = () => { const m = /^\/live\/([0-9a-f]{32})/.exec(location.pathname); return m ? m[1] : null; };
 
   async function fetchDetail(id) {
@@ -82,7 +117,7 @@
       const hls = md.find((m) => m.mediaId === 'HLS');
       const ll = md.find((m) => m.mediaId === 'LLHLS');
       const chosen = (wantLL && ll) || hls || ll;
-      return chosen ? chosen.path : null;
+      return chosen ? { path: chosen.path, ll: chosen === ll } : null;
     } catch (e) { return null; }
   }
 
@@ -134,6 +169,9 @@
     s.id = 'czz-style';
     s.textContent = `
 #czz-takeover { position:absolute; inset:0; z-index:2147483000; background:#000; }
+/* 극장 모드: 뷰포트 고정 + 채팅 폭만큼 left/right를 JS(layoutTheater)가 채움 */
+#czz-takeover.czz-theater-on { position:fixed; top:0; bottom:0; z-index:2147483400; }
+html.czz-theater { overflow:hidden !important; }
 /* 채팅 열기/닫기: aside만 숨기면 main(flex:1)이 자동으로 채움 */
 html.czz-nochat #aside-chatting { display:none !important; }
 html.czz-forcechat #aside-chatting { display:flex !important; }
@@ -203,6 +241,7 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
         <button class="czz-btn czz-live" data-a="live" title="실시간으로"><span class="d"></span>실시간</button>
         <span class="sp"></span>
         <button class="czz-btn" data-a="gear" title="설정(화질/선명/라디오)"><span class="czz-ic">⚙</span><span data-x="q">–</span></button>
+        <button class="czz-btn" data-a="theater" title="극장 모드 (T)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M16 4v16"/></svg></button>
         <button class="czz-btn" data-a="pip" title="PIP (P)"><span class="czz-ic">⧉</span></button>
         <button class="czz-btn" data-a="full" title="전체화면 (F)"><span class="czz-ic">⛶</span></button>
         <button class="czz-btn czz-czz" data-a="czz" title="치지직 기본 UI로 전환">치지직 기본</button>
@@ -225,6 +264,13 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
     const qLabel = q('[data-x="q"]');
     const chatLabel = top.querySelector('[data-x="chat"]');
     const chatBtn = top.querySelector('[data-a="chat"]');
+    const theaterBtn = q('[data-a="theater"]');
+    const jumpLive = () => {
+      const lp = hls.liveSyncPosition;
+      const sk = video.seekable;
+      if (Number.isFinite(lp) && lp > 0) video.currentTime = lp;
+      else if (sk && sk.length) video.currentTime = sk.end(sk.length - 1) - 0.5;
+    };
     const sharpFilter = () => wrap.classList.contains('czz-sharp');
     const pop = q('[data-x="pop"]');
     let prevLevel = -1; // 라디오 모드 진입 전 화질
@@ -239,6 +285,7 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
       html += '<hr>';
       html += `<div class="item${wrap.classList.contains('czz-sharp') ? ' on' : ''}" data-t="sharp"><span>선명한 화면</span><span class="sw"></span></div>`;
       html += `<div class="item${wrap.classList.contains('czz-radio') ? ' on' : ''}" data-t="radio"><span>라디오 모드</span><span class="sw"></span></div>`;
+      html += `<div class="item${lowLatency() ? ' on' : ''}" data-t="ll" title="끊기면 꺼 보세요 (일반 HLS로 전환)"><span>저지연 (LL-HLS)</span><span class="sw"></span></div>`;
       pop.innerHTML = html;
     }
     pop.addEventListener('click', (e) => {
@@ -252,6 +299,10 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
         wrap.classList.toggle('czz-radio', on);
         if (on) { prevLevel = hls.currentLevel; let lo = 0; hls.levels.forEach((l, i) => { if (l.height < hls.levels[lo].height) lo = i; }); hls.currentLevel = lo; }
         else { hls.currentLevel = prevLevel; }
+      } else if (it.dataset.t === 'll') {
+        lsSet(LS_LL, lowLatency() ? '0' : '1');
+        teardown(); tick();  // 스트림 소스가 바뀌므로 다시 마운트
+        return;
       }
       renderPop();
     });
@@ -262,7 +313,8 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
       const a = b.dataset.a;
       if (a === 'play') { video.paused ? playSafe(video) : video.pause(); }
       else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 0.5; saveVolume(video); }
-      else if (a === 'live') { const sk = video.seekable; if (sk && sk.length) video.currentTime = sk.end(sk.length - 1) - 0.5; }
+      else if (a === 'live') { jumpLive(); }
+      else if (a === 'theater') { setTheater(!theaterOn()); update(); }
       else if (a === 'gear') { pop.hidden = !pop.hidden; if (!pop.hidden) renderPop(); }
       else if (a === 'pip') { try { document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture(); } catch (er) {} }
       else if (a === 'full') { try { document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); } catch (er) {} }
@@ -291,20 +343,31 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
 
     // 키보드
     wrap.tabIndex = 0;
-    wrap.addEventListener('keydown', (e) => {
+    // 치지직 자체 단축키(t=극장, m, f …)가 같이 먹지 않도록 window 캡처 단계에서 먼저 잡고 전파를 끊는다.
+    // 대상: 포커스/이벤트 타깃이 자체 플레이어 안일 때만 (채팅 입력 중엔 무시).
+    const onKey = (e) => {
+      if (!wrap.isConnected) { window.removeEventListener('keydown', onKey, true); return; }
+      const t = e.target;
+      const inWrap = (t && t.nodeType === 1 && wrap.contains(t)) || wrap.contains(document.activeElement);
+      if (!inWrap || e.ctrlKey || e.altKey || e.metaKey) return;
       const k = e.key.toLowerCase();
       if (k === ' ' || k === 'k') { video.paused ? playSafe(video) : video.pause(); }
       else if (k === 'm') { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 0.5; saveVolume(video); }
       else if (k === 'c') { toggleChat(); update(); }
       else if (k === 'f') { try { document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); } catch (er) {} }
       else if (k === 'p') { try { video.requestPictureInPicture(); } catch (er) {} }
+      else if (k === 't') { setTheater(!theaterOn()); update(); }
+      else if (k === 'escape' && theaterOn() && !document.fullscreenElement) { setTheater(false); update(); }
       else return;
-      e.preventDefault();
-    });
+      e.preventDefault(); e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
 
     const buf = q('.czz-buf'), played = q('.czz-played');
     function update() {
       const cv = chatVisible();
+      theaterBtn.classList.toggle('on', theaterOn());
+      layoutTheater();
       chatLabel.textContent = cv ? '채팅 닫기' : '채팅 열기';
       chatBtn.classList.toggle('on', !cv);
       playBtn.textContent = video.paused ? '▶' : '⏸';
@@ -325,7 +388,7 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
 
   function teardown() {
     st.gen++;
-    document.documentElement.classList.remove('czz-nochat', 'czz-forcechat'); // 채팅 레이아웃 원복
+    document.documentElement.classList.remove('czz-nochat', 'czz-forcechat', 'czz-theater'); // 채팅/극장 레이아웃 원복
     clearInterval(st.poll); clearInterval(st.info); clearTimeout(st.reinit); clearInterval(st.ui);
     st.poll = st.info = st.reinit = st.ui = null;
     if (st.hls) { try { st.hls.destroy(); } catch (e) {} st.hls = null; }
@@ -367,7 +430,8 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
       st.reinit = setTimeout(() => { if (channelId() === id) { teardown(); tick(); } }, 20000);
       return true;
     }
-    const url = masterUrl(c.livePlaybackJson, false);
+    const pick = masterUrl(c.livePlaybackJson, lowLatency());
+    const url = pick && pick.path;
     if (!url) {
       showMsg(wrap, c.adult
         ? '연령 제한(19+) 방송입니다.\n네이버 로그인(성인인증) 후 새로고침하세요.'
@@ -376,11 +440,23 @@ html.czz-forcechat #aside-chatting { display:flex !important; }
     }
 
     clearMsg(wrap);
-    const hls = new Hls({ enableWorker: true, capLevelToPlayerSize: false, backBufferLength: 60 });
+    // 실시간에 최대한 가깝게 시작:
+    //  - LL-HLS: 플레이리스트의 PART-HOLD-BACK(보통 수 초)을 그대로 쓰도록 liveSync*를 건드리지 않는다(지정하면 그 값이 hold-back을 덮어씀).
+    //  - 일반 HLS: TARGETDURATION이 10초로 커서 세그먼트 개수 기준(liveSyncDurationCount)은 쓸모없음 → 초 단위(liveSyncDuration)로 지정.
+    const ll = !!(pick && pick.ll);
+    const hlsCfg = { enableWorker: true, capLevelToPlayerSize: false, backBufferLength: 60, lowLatencyMode: true, maxLiveSyncPlaybackRate: 1.1 };
+    if (!ll) Object.assign(hlsCfg, { liveSyncDuration: 4, liveMaxLatencyDuration: 12 });
+    const hls = new Hls(hlsCfg);
     st.hls = hls;
     const update = buildBar(wrap, video, hls);
     st.ui = setInterval(update, 500);
     hls.on(Hls.Events.MANIFEST_PARSED, () => { setMaxLevel(hls); playSafe(video); update(); });
+    // 첫 재생 시작 시 한 번 더 실시간 지점으로: 초기 버퍼링 동안 밀린 만큼 따라잡는다
+    video.addEventListener('playing', function onFirstPlaying() {
+      video.removeEventListener('playing', onFirstPlaying);
+      const lp = hls.liveSyncPosition;
+      if (Number.isFinite(lp) && lp - video.currentTime > 1.5) video.currentTime = lp;
+    });
     hls.on(Hls.Events.LEVEL_SWITCHED, update);
     hls.on(Hls.Events.ERROR, (evt, data) => {
       if (!data.fatal) return;
