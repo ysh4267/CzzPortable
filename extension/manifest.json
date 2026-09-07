@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CzzPortable",
-  "version": "1.7.0",
-  "description": "개인용 스트리밍 뷰어: 기본 UI 그대로 1080p·광고 스킵, (선택)광고 없는 자체 플레이어(풀 컨트롤바) 교체, 원클릭 업데이트(git 불필요)",
+  "version": "1.8.0",
+  "description": "개인용 스트리밍 뷰어: 기본 UI 그대로 1080p·광고 스킵, (선택)광고 없는 자체 플레이어(풀 컨트롤바·채팅 토글·볼륨 기억) 교체, 원클릭 업데이트(git 불필요)",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvtNgK4wV6AOWjiNOyHbfOfvASvSArhjj2qY5PXMwpFIDWKukC0AqFia20dSOuD0rScof24aVOUGoTpGgtuyQFZw7kCSpV1do0rMRZnQvz2fcF+xL+2nt/qYUPB+UNUgyIIS0gEFvixrtzqDN41PbPAERqKldA+jOg3aS18NMzTeByRRfe5oAWAalor82WUXGWt1lVpSmLbyIUkVp0eAGiAfUKHWMjk1CCUMLZGplZBMkfbB+mh8uWywPqdCcexfoQHhBRFdsVFMPQfq7/KjZdyWYCFb+j6BbPNCXByej3fOTbSNXhuvvoBHLcqO1xfIHXvhV+kpBhGjzvFfcl8Se6QIDAQAB",
   "permissions": ["declarativeNetRequest", "storage", "nativeMessaging"],

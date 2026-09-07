@@ -1,7 +1,8 @@
 /* CzzPortable — 네이티브 치지직 플레이어 교체 (MAIN world, document_idle, hls.js 필요)
  *
  * 라이브 페이지에서 네이티브 영상 영역을, 광고 없는 자체 hls.js 플레이어로 덮는다.
- * 자체 컨트롤바(재생/볼륨/실시간/화질/라디오/선명/PIP/와이드/전체화면 + CzzPortable 토글)를 제공.
+ * 자체 컨트롤바(재생/볼륨/실시간/화질/라디오/선명/PIP/전체화면 + CzzPortable 토글)와 우상단 채팅 열기/닫기 버튼을 제공.
+ * 볼륨·음소거·채팅 열림 상태는 localStorage에 기억한다.
  * live-detail의 HLS 마스터를 CDN에서 직접 받아 재생하므로 광고 SDK가 없고 비로그인 1080p가 나온다.
  * 기본값은 OFF(치지직 기본 UI 유지) — 우하단 버튼/바 토글로 전환. 상태는 localStorage에 기억.
  */
@@ -13,6 +14,9 @@
   const Hls = window.Hls;
   const API = 'https://api.chzzk.naver.com';
   const LS = 'czzTakeoverEnabled';
+  const LS_VOL = 'czzVolume';       // 0~1
+  const LS_MUTE = 'czzMuted';       // '1' | '0'
+  const LS_CHAT = 'czzChatClosed';  // '1' = 채팅 닫힘
   const log = (...a) => console.log('[CzzPortable]', ...a);
   const hlsOk = !!(Hls && Hls.isSupported && Hls.isSupported());
   if (!hlsOk) log('hls.js를 사용할 수 없습니다 — 광고차단 플레이어(교체)는 비활성화됩니다. 기본 UI는 정상 동작합니다.');
@@ -24,6 +28,46 @@
 
   const enabled = () => { try { return localStorage.getItem(LS) === '1'; } catch (e) { return false; } };
   const setEnabled = (v) => { try { localStorage.setItem(LS, v ? '1' : '0'); } catch (e) {} };
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const savedVolume = () => { const raw = lsGet(LS_VOL); const n = Number(raw); return raw !== null && Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 1; };
+  const savedMuted = () => lsGet(LS_MUTE) === '1';
+  const saveVolume = (video) => { lsSet(LS_VOL, String(Math.round(video.volume * 100) / 100)); lsSet(LS_MUTE, video.muted ? '1' : '0'); };
+
+  // ── 채팅(#aside-chatting) 열기/닫기 ──
+  // 치지직 라이브 레이아웃은 main(flex:1) + aside 353px 이므로 aside만 숨기면 플레이어가 자동으로 넓어진다.
+  const chatAside = () => document.getElementById('aside-chatting');
+  const chatVisible = () => { const a = chatAside(); return !!a && getComputedStyle(a).display !== 'none'; };
+  function applyChatPref() {
+    const closed = lsGet(LS_CHAT) === '1';
+    document.documentElement.classList.toggle('czz-nochat', closed);
+    if (closed) document.documentElement.classList.remove('czz-forcechat');
+  }
+  function nativeChatExpandBtn() {
+    for (const b of document.querySelectorAll('button[aria-label], button[title]')) {
+      if (b.closest('#aside-chatting') || b.closest('#czz-takeover')) continue;
+      const t = (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '');
+      if (t.includes('고정 메시지')) continue;
+      if (/채팅/.test(t) && /(펼치|열기|보기|켜기)/.test(t)) return b;
+    }
+    return null;
+  }
+  function toggleChat() {
+    const html = document.documentElement;
+    if (chatVisible()) {
+      html.classList.add('czz-nochat'); html.classList.remove('czz-forcechat');
+      lsSet(LS_CHAT, '1');
+      return false;
+    }
+    lsSet(LS_CHAT, '0');
+    if (html.classList.contains('czz-nochat')) { html.classList.remove('czz-nochat'); return true; }
+    // 우리가 아니라 치지직 자체 '채팅 접기'로 접힌 경우: 네이티브 펼치기 버튼(오버레이 아래)을 눌러주고, 없으면 강제 표시
+    const nb = nativeChatExpandBtn();
+    if (nb) { try { nb.click(); } catch (e) {} }
+    else html.classList.add('czz-forcechat');
+    return true;
+  }
+
   const channelId = () => { const m = /^\/live\/([0-9a-f]{32})/.exec(location.pathname); return m ? m[1] : null; };
 
   async function fetchDetail(id) {
@@ -90,10 +134,14 @@
     s.id = 'czz-style';
     s.textContent = `
 #czz-takeover { position:absolute; inset:0; z-index:2147483000; background:#000; }
-/* 극장(와이드) 모드: 헤더/사이드바를 숨기고 채팅(#aside-chatting)만 남겨 플레이어가 나머지를 채움 */
-html.czz-theater #header, html.czz-theater #sidebar { display:none !important; }
-html.czz-theater #layout-body { padding:0 !important; }
-html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none !important; }
+/* 채팅 열기/닫기: aside만 숨기면 main(flex:1)이 자동으로 채움 */
+html.czz-nochat #aside-chatting { display:none !important; }
+html.czz-forcechat #aside-chatting { display:flex !important; }
+#czz-takeover .czz-top { position:absolute; top:10px; right:10px; z-index:6; display:flex; gap:6px; transition:opacity .18s, transform .18s; font-family:"Segoe UI","Malgun Gothic",sans-serif; }
+#czz-takeover.czz-hidebar .czz-top { opacity:0; transform:translateY(-8px); pointer-events:none; }
+#czz-takeover .czz-top .czz-btn { background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.18); border-radius:16px; height:30px; padding:0 11px; }
+#czz-takeover .czz-top .czz-btn:hover { background:rgba(0,0,0,.75); }
+#czz-takeover .czz-top .czz-btn svg { width:15px; height:15px; display:block; }
 #czz-takeover video.czz-v { width:100%; height:100%; background:#000; display:block; }
 #czz-takeover.czz-sharp video.czz-v { filter:contrast(1.06) saturate(1.08) brightness(1.02); }
 #czz-takeover.czz-radio video.czz-v { visibility:hidden; }
@@ -156,12 +204,18 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
         <span class="sp"></span>
         <button class="czz-btn" data-a="gear" title="설정(화질/선명/라디오)"><span class="czz-ic">⚙</span><span data-x="q">–</span></button>
         <button class="czz-btn" data-a="pip" title="PIP (P)"><span class="czz-ic">⧉</span></button>
-        <button class="czz-btn" data-a="wide" title="와이드 (T)"><span class="czz-ic">⬍</span></button>
         <button class="czz-btn" data-a="full" title="전체화면 (F)"><span class="czz-ic">⛶</span></button>
         <button class="czz-btn czz-czz" data-a="czz" title="치지직 기본 UI로 전환">치지직 기본</button>
       </div>
       <div class="czz-pop" data-x="pop" hidden></div>`;
     wrap.appendChild(bar);
+
+    // 우상단: 채팅 열기/닫기
+    const top = document.createElement('div');
+    top.className = 'czz-top';
+    top.innerHTML = `<button class="czz-btn" data-a="chat" title="채팅 열기/닫기 (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.2-4.2A8 8 0 1 1 21 12z"/></svg><span data-x="chat">채팅</span></button>`;
+    wrap.appendChild(top);
+    top.addEventListener('click', (e) => { if (e.target.closest('[data-a="chat"]')) { toggleChat(); update(); } });
 
     const q = (s) => bar.querySelector(s);
     const playBtn = q('[data-a="play"] .czz-ic');
@@ -169,7 +223,8 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
     const vol = q('[data-a="vol"]');
     const liveBtn = q('[data-a="live"]');
     const qLabel = q('[data-x="q"]');
-    const wideBtn = q('[data-a="wide"]');
+    const chatLabel = top.querySelector('[data-x="chat"]');
+    const chatBtn = top.querySelector('[data-a="chat"]');
     const sharpFilter = () => wrap.classList.contains('czz-sharp');
     const pop = q('[data-x="pop"]');
     let prevLevel = -1; // 라디오 모드 진입 전 화질
@@ -206,15 +261,14 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
       const b = e.target.closest('[data-a]'); if (!b) return;
       const a = b.dataset.a;
       if (a === 'play') { video.paused ? playSafe(video) : video.pause(); }
-      else if (a === 'mute') { video.muted = !video.muted; }
+      else if (a === 'mute') { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 0.5; saveVolume(video); }
       else if (a === 'live') { const sk = video.seekable; if (sk && sk.length) video.currentTime = sk.end(sk.length - 1) - 0.5; }
       else if (a === 'gear') { pop.hidden = !pop.hidden; if (!pop.hidden) renderPop(); }
       else if (a === 'pip') { try { document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture(); } catch (er) {} }
-      else if (a === 'wide') { const on = document.documentElement.classList.toggle('czz-theater'); wideBtn.classList.toggle('on', on); }
       else if (a === 'full') { try { document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); } catch (er) {} }
       else if (a === 'czz') { setEnabled(false); location.reload(); }
     });
-    vol.addEventListener('input', () => { video.volume = Number(vol.value); video.muted = Number(vol.value) === 0; });
+    vol.addEventListener('input', () => { video.volume = Number(vol.value); video.muted = Number(vol.value) === 0; saveVolume(video); });
     q('.czz-seek').addEventListener('click', (e) => {
       const sk = video.seekable; if (!sk || !sk.length) return;
       const start = sk.start(0), end = sk.end(sk.length - 1);
@@ -240,9 +294,9 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
     wrap.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       if (k === ' ' || k === 'k') { video.paused ? playSafe(video) : video.pause(); }
-      else if (k === 'm') { video.muted = !video.muted; }
+      else if (k === 'm') { video.muted = !video.muted; if (!video.muted && video.volume === 0) video.volume = 0.5; saveVolume(video); }
+      else if (k === 'c') { toggleChat(); update(); }
       else if (k === 'f') { try { document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); } catch (er) {} }
-      else if (k === 't') { document.documentElement.classList.toggle('czz-theater'); }
       else if (k === 'p') { try { video.requestPictureInPicture(); } catch (er) {} }
       else return;
       e.preventDefault();
@@ -250,6 +304,9 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
 
     const buf = q('.czz-buf'), played = q('.czz-played');
     function update() {
+      const cv = chatVisible();
+      chatLabel.textContent = cv ? '채팅 닫기' : '채팅 열기';
+      chatBtn.classList.toggle('on', !cv);
       playBtn.textContent = video.paused ? '▶' : '⏸';
       muteBtn.textContent = video.muted || video.volume === 0 ? '🔇' : '🔊';
       if (document.activeElement !== vol) vol.value = video.muted ? 0 : video.volume;
@@ -268,7 +325,7 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
 
   function teardown() {
     st.gen++;
-    document.documentElement.classList.remove('czz-theater'); // 극장모드 해제(헤더/사이드바 복구)
+    document.documentElement.classList.remove('czz-nochat', 'czz-forcechat'); // 채팅 레이아웃 원복
     clearInterval(st.poll); clearInterval(st.info); clearTimeout(st.reinit); clearInterval(st.ui);
     st.poll = st.info = st.reinit = st.ui = null;
     if (st.hls) { try { st.hls.destroy(); } catch (e) {} st.hls = null; }
@@ -292,7 +349,10 @@ html.czz-theater #live_player_layout { flex:1 1 auto !important; max-width:none 
     const video = document.createElement('video');
     video.className = 'czz-v';
     video.setAttribute('playsinline', '');
+    video.volume = savedVolume();
+    video.muted = savedMuted();
     wrap.appendChild(video);
+    applyChatPref();
     f.box.appendChild(wrap);
     st.wrap = wrap; st.video = video;
     showMsg(wrap, '불러오는 중…');
